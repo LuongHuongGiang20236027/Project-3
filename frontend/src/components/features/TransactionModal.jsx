@@ -24,7 +24,8 @@ import {
   Camera,
   Image as ImageIcon,
   Trash2,
-  X
+  X,
+  Loader2
 } from 'lucide-react';
 
 const TABS = [
@@ -54,6 +55,7 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
   const [toId, setToId] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [imageUrl, setImageUrl] = useState(null);
+  const [imageLoading, setImageLoading] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -166,6 +168,7 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
     setNote(preset?.note || '');
     setDate(preset?.transaction_date || preset?.date || toISODate());
     setImageUrl(preset?.image_url || null);
+    setImageLoading(false);
     const tab = preset?.type || 'EXPENSE';
     setActiveTab(tab);
 
@@ -204,29 +207,47 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
       setError('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WebP)!');
       return;
     }
+    setImageLoading(true);
     const reader = new FileReader();
     reader.onload = (event) => {
+      const rawData = event.target.result;
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_DIM = 1000;
-        let w = img.width;
-        let h = img.height;
-        if (w > h && w > MAX_DIM) {
-          h = Math.round((h * MAX_DIM) / w);
-          w = MAX_DIM;
-        } else if (h > MAX_DIM) {
-          w = Math.round((w * MAX_DIM) / h);
-          h = MAX_DIM;
+        try {
+          const canvas = document.createElement('canvas');
+          const MAX_DIM = 1000;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > MAX_DIM) {
+            h = Math.round((h * MAX_DIM) / w);
+            w = MAX_DIM;
+          } else if (h > MAX_DIM) {
+            w = Math.round((w * MAX_DIM) / h);
+            h = MAX_DIM;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const compressed = canvas.toDataURL('image/jpeg', 0.75);
+          setImageUrl(compressed);
+        } catch (err) {
+          console.warn('Canvas compress error, fallback to raw image data:', err);
+          setImageUrl(rawData);
+        } finally {
+          setImageLoading(false);
         }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', 0.75);
-        setImageUrl(compressed);
       };
-      img.src = event.target.result;
+      img.onerror = () => {
+        console.warn('Image load error, fallback to raw image data');
+        setImageUrl(rawData);
+        setImageLoading(false);
+      };
+      img.src = rawData;
+    };
+    reader.onerror = () => {
+      setError('Không thể đọc tệp hình ảnh này!');
+      setImageLoading(false);
     };
     reader.readAsDataURL(file);
   };
@@ -290,6 +311,11 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (imageLoading) {
+      setError('Hình ảnh đang được xử lý, vui lòng chờ trong giây lát...');
+      return;
+    }
 
     const numAmount = Number(amount);
     if (!numAmount || numAmount <= 0) {
@@ -587,7 +613,12 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
             className="hidden"
           />
 
-          {!imageUrl ? (
+          {imageLoading ? (
+            <div className="p-3.5 rounded-2xl border border-blue-200 bg-blue-50/50 flex items-center justify-center gap-2 text-xs font-bold text-blue-700 animate-pulse">
+              <Loader2 size={16} className="animate-spin text-blue-600" />
+              <span>Đang xử lý hình ảnh...</span>
+            </div>
+          ) : !imageUrl ? (
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -629,6 +660,7 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
             type="submit"
             variant={activeTab === 'EXPENSE' ? 'pink' : activeTab === 'INCOME' ? 'success' : 'primary'}
             loading={loading}
+            disabled={loading || imageLoading}
             className="px-7 rounded-2xl font-black"
           >
             Lưu giao dịch

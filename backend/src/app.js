@@ -28,6 +28,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.get(['/health', '/api/health'], (req, res) => {
   res.status(200).json({
     status: 'OK',
+    version: '1.2.0',
     message: 'SelfMoney API is running smoothly!',
     timestamp: new Date().toISOString()
   });
