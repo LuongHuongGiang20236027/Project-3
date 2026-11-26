@@ -5,7 +5,7 @@ const ENRICHED_SELECT = `
   SELECT
     t.id, t.type, t.amount, t.from_account_id, t.to_account_id, t.category_id,
     to_char(t.transaction_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS transaction_date,
-    t.note, t.created_at,
+    t.note, t.image_url, t.created_at,
     CASE WHEN fa.id IS NULL THEN NULL ELSE
       json_build_object('id', fa.id, 'name', fa.name, 'type', fa.type, 'color', fa.color, 'icon', fa.icon)
     END AS from_account,
@@ -92,13 +92,13 @@ const TransactionModel = {
     await client.query(`UPDATE accounts SET balance = balance + $2 WHERE id = $1;`, [accountId, delta]);
   },
 
-  async insert(client, { userId, type, amount, fromId, toId, categoryId, date, note }) {
+  async insert(client, { userId, type, amount, fromId, toId, categoryId, date, note, imageUrl = null }) {
     const result = await client.query(
       `INSERT INTO transactions
-         (user_id, type, amount, from_account_id, to_account_id, category_id, transaction_date, note)
-       VALUES ($1, $2, $3, $4, $5, $6, ($7::date)::timestamp AT TIME ZONE 'UTC', $8)
+         (user_id, type, amount, from_account_id, to_account_id, category_id, transaction_date, note, image_url)
+       VALUES ($1, $2, $3, $4, $5, $6, ($7::date)::timestamp AT TIME ZONE 'UTC', $8, $9)
        RETURNING id;`,
-      [userId, type, amount, fromId, toId, categoryId, date, note]
+      [userId, type, amount, fromId, toId, categoryId, date, note, imageUrl]
     );
     return result.rows[0].id;
   },

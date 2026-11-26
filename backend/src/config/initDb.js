@@ -90,6 +90,9 @@ const initDatabase = async () => {
         CONSTRAINT chk_tx_amount CHECK (amount > 0),
         CONSTRAINT chk_tx_type CHECK (type IN ('INCOME', 'EXPENSE', 'TRANSFER'))
       );
+
+      -- Đảm bảo có cột image_url cho bảng transactions
+      ALTER TABLE transactions ADD COLUMN IF NOT EXISTS image_url TEXT;
     `);
 
     // 6. BẢNG RECURRING_RULES (Tự động trích tiền từ Ví sang Hũ định kỳ)

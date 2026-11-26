@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import Input from '../common/Input';
@@ -13,7 +13,19 @@ import { budgetApi } from '../../api/budget.api';
 import { useToast } from '../../context/ToastContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { formatVND, formatNumber, toISODate } from '../../utils/ui';
-import { ArrowDownLeft, ArrowUpRight, ArrowLeftRight, FileText, AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowLeftRight,
+  FileText,
+  AlertCircle,
+  AlertTriangle,
+  Info,
+  Camera,
+  Image as ImageIcon,
+  Trash2,
+  X
+} from 'lucide-react';
 
 const TABS = [
   { id: 'EXPENSE', label: 'Chi tiêu', icon: ArrowUpRight, active: 'bg-[#FFD6E0] text-rose-700' },
@@ -41,6 +53,12 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [imageUrl, setImageUrl] = useState(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -147,6 +165,7 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
     setAmount(preset?.amount ? String(preset.amount) : '');
     setNote(preset?.note || '');
     setDate(preset?.transaction_date || preset?.date || toISODate());
+    setImageUrl(preset?.image_url || null);
     const tab = preset?.type || 'EXPENSE';
     setActiveTab(tab);
 
@@ -179,6 +198,95 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
 
   const addQuick = (v) => setAmount(String((Number(amount) || 0) + v));
 
+  const handleImageFile = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WebP)!');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_DIM = 1000;
+        let w = img.width;
+        let h = img.height;
+        if (w > h && w > MAX_DIM) {
+          h = Math.round((h * MAX_DIM) / w);
+          w = MAX_DIM;
+        } else if (h > MAX_DIM) {
+          w = Math.round((w * MAX_DIM) / h);
+          h = MAX_DIM;
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', 0.75);
+        setImageUrl(compressed);
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleStartCamera = async () => {
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobile && cameraInputRef.current) {
+      cameraInputRef.current.click();
+      return;
+    }
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'environment' }
+        });
+        streamRef.current = stream;
+        setCameraActive(true);
+        setTimeout(() => {
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+            videoRef.current.play().catch(() => {});
+          }
+        }, 150);
+      } catch (err) {
+        console.warn('Không thể mở camera webcam:', err);
+        fileInputRef.current?.click();
+      }
+    } else {
+      fileInputRef.current?.click();
+    }
+  };
+
+  const handleStopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  const handleCaptureFrame = () => {
+    if (videoRef.current) {
+      const video = videoRef.current;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      setImageUrl(dataUrl);
+      handleStopCamera();
+    }
+  };
+
+  const handleCloseModal = () => {
+    handleStopCamera();
+    onClose();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -189,7 +297,13 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
       return;
     }
 
-    const payload = { type: activeTab, amount: numAmount, transaction_date: date, note };
+    const payload = {
+      type: activeTab,
+      amount: numAmount,
+      transaction_date: date,
+      note,
+      image_url: imageUrl || null,
+    };
     if (activeTab === 'EXPENSE') {
       payload.from_account_id = fromId;
       payload.category_id = categoryId;
@@ -266,7 +380,7 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleCloseModal}
       title="Thêm giao dịch"
       maxWidth="max-w-lg"
       accent={activeTab.toLowerCase()}
@@ -328,7 +442,7 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
         {activeTab === 'EXPENSE' && (
           <>
             <CustomSelect
-              label="Chi từ (Ví hoặc Hũ)"
+              label="Nguồn tiền"
               value={fromId}
               onChange={setFromId}
               options={allOptions}
@@ -373,11 +487,11 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
         {activeTab === 'INCOME' && (
           <>
             <CustomSelect
-              label="Ví nhận tiền"
+              label="Nguồn tiền"
               value={toId}
               onChange={setToId}
               options={walletOptions}
-              placeholder="Chọn ví nhận..."
+              placeholder="Chọn nguồn nhận..."
             />
             <CustomSelect
               label="Danh mục thu nhập"
@@ -392,17 +506,17 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
         {activeTab === 'TRANSFER' && (
           <>
             <CustomSelect
-              label="Chuyển từ (Ví)"
+              label="Chuyển từ"
               value={fromId}
               onChange={(v) => {
                 setFromId(v);
                 if (v === toId) setToId('');
               }}
               options={walletOptions}
-              placeholder="Chọn ví gửi..."
+              placeholder="Chọn nguồn gửi..."
             />
             <CustomSelect
-              label="Chuyển đến (Ví hoặc Hũ)"
+              label="Chuyển đến"
               value={toId}
               onChange={setToId}
               options={transferTargets}
@@ -425,15 +539,90 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
         <CustomDatePicker label="Ngày giao dịch" value={date} onChange={setDate} placeholder="Chọn ngày..." />
 
         <Input
-          label="Ghi chú (không bắt buộc)"
+          label="Ghi chú"
           icon={FileText}
           placeholder="Vd: Ăn trưa, tiền lương, góp quỹ..."
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
 
+        {/* Hóa đơn */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <Camera size={14} className="text-blue-500" />
+              <span>Hóa đơn</span>
+            </label>
+            {imageUrl && (
+              <button
+                type="button"
+                onClick={() => setImageUrl(null)}
+                className="text-[11px] font-bold text-rose-500 hover:text-rose-700 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 size={12} />
+                <span>Gỡ ảnh</span>
+              </button>
+            )}
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => {
+              handleImageFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              handleImageFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+
+          {!imageUrl ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleStartCamera}
+                className="flex items-center justify-center gap-2 p-3 rounded-2xl border border-dashed border-blue-200/90 bg-blue-50/40 hover:bg-blue-50 text-blue-700 text-xs font-bold transition-all cursor-pointer"
+              >
+                <Camera size={16} />
+                <span>Chụp ảnh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center justify-center gap-2 p-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 hover:bg-slate-100 text-slate-600 text-xs font-bold transition-all cursor-pointer"
+              >
+                <ImageIcon size={16} />
+                <span>Tải ảnh lên</span>
+              </button>
+            </div>
+          ) : (
+            <div className="relative p-2.5 rounded-2xl border border-blue-200/70 bg-blue-50/25 flex items-center gap-3">
+              <img
+                src={imageUrl}
+                alt="Hóa đơn preview"
+                className="w-14 h-14 rounded-xl object-cover border border-blue-200 shadow-xs shrink-0"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-extrabold text-slate-800 truncate">Đã đính kèm hóa đơn</p>
+                <p className="text-[11px] text-slate-400 font-medium">Bấm Gỡ ảnh nếu muốn chụp lại</p>
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
-          <Button type="button" variant="secondary" onClick={onClose} className="px-5 rounded-2xl">
+          <Button type="button" variant="secondary" onClick={handleCloseModal} className="px-5 rounded-2xl">
             Hủy
           </Button>
           <Button
@@ -446,6 +635,46 @@ export const TransactionModal = ({ isOpen, onClose, onSuccess, preset = null }) 
           </Button>
         </div>
       </form>
+
+      {/* Overlay Camera chụp ảnh trực tiếp */}
+      {cameraActive && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl p-5 max-w-md w-full flex flex-col items-center gap-3 shadow-2xl border border-slate-100">
+            <div className="w-full flex items-center justify-between pb-2 border-b border-slate-100">
+              <span className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                <Camera size={16} className="text-blue-600" />
+                <span>Chụp hóa đơn</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleStopCamera}
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="relative w-full aspect-4/3 rounded-2xl overflow-hidden bg-black flex items-center justify-center shadow-inner">
+              <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 w-full pt-2">
+              <Button type="button" variant="secondary" onClick={handleStopCamera} className="rounded-2xl px-4">
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleCaptureFrame}
+                className="rounded-2xl font-black px-6 flex items-center gap-1.5"
+              >
+                <Camera size={15} />
+                <span>Chụp ngay</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 };

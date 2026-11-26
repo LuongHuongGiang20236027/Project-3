@@ -10,11 +10,12 @@ import Button from '../components/common/Button';
 import CustomSelect from '../components/common/CustomSelect';
 import Modal from '../components/common/Modal';
 import MoneyInput from '../components/common/MoneyInput';
+import TransactionDetailModal from '../components/features/TransactionDetailModal';
 import { getIcon, formatVND, formatDate, formatWeekday, withAlpha, TX_META } from '../utils/ui';
 import {
   ArrowLeftRight, Plus, ChevronLeft, ChevronRight, ArrowRight, Receipt,
   Calendar as CalendarIcon, List, Sparkles, Bell, CheckCircle2, Circle, Trash2,
-  Search, X
+  Search, X, Camera
 } from 'lucide-react';
 
 const NOTE_COLORS = [
@@ -54,6 +55,7 @@ export const Transactions = () => {
   const [viewMode, setViewMode] = useState('LIST'); // 'LIST' | 'CALENDAR'
   const [selectedDayModal, setSelectedDayModal] = useState(null);
   const [modalTab, setModalTab] = useState('TRANSACTIONS'); // 'TRANSACTIONS' | 'NOTES'
+  const [selectedTx, setSelectedTx] = useState(null);
 
   const [transactions, setTransactions] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -560,19 +562,32 @@ export const Transactions = () => {
                       const Icon = isTransfer ? ArrowLeftRight : getIcon(t.category?.icon);
                       const color = isTransfer ? '#A0C4FF' : t.category?.color || '#CBD5E1';
                       return (
-                        <li key={t.id} className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-slate-50/60 transition-colors">
+                        <li
+                          key={t.id}
+                          onClick={() => setSelectedTx(t)}
+                          className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-slate-50/80 transition-colors cursor-pointer group"
+                          title="Nhấp để xem chi tiết giao dịch"
+                        >
                           <div
                             style={{ backgroundColor: withAlpha(color, '35'), color }}
-                            className="p-2.5 rounded-2xl shrink-0"
+                            className="p-2.5 rounded-2xl shrink-0 group-hover:scale-105 transition-transform shadow-xs"
                           >
                             <Icon size={18} />
                           </div>
 
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-extrabold text-slate-800 truncate">
-                              {isTransfer ? 'Chuyển tiền' : t.category?.name || 'Chưa phân loại'}
-                            </p>
-                            <p className="text-[11px] font-semibold text-slate-400 truncate flex items-center gap-1 flex-wrap">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-extrabold text-slate-800 truncate">
+                                {isTransfer ? 'Chuyển tiền' : t.category?.name || 'Chưa phân loại'}
+                              </p>
+                              {t.image_url && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-600 bg-blue-50/90 border border-blue-200/60 px-1.5 py-0.5 rounded-md shadow-2xs">
+                                  <Camera size={10} />
+                                  <span>Ảnh</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-semibold text-slate-400 truncate flex items-center gap-1 flex-wrap mt-0.5">
                               {isTransfer ? (
                                 <>
                                   <span>{t.from_account?.name}</span>
@@ -749,17 +764,30 @@ export const Transactions = () => {
                       const Icon = isTransfer ? ArrowLeftRight : getIcon(t.category?.icon);
                       const color = isTransfer ? '#A0C4FF' : t.category?.color || '#CBD5E1';
                       return (
-                        <li key={t.id} className="py-2.5 flex items-center gap-3">
+                        <li
+                          key={t.id}
+                          onClick={() => setSelectedTx(t)}
+                          className="py-2.5 px-2 flex items-center gap-3 hover:bg-slate-50/80 rounded-2xl transition-colors cursor-pointer group"
+                          title="Nhấp để xem chi tiết giao dịch"
+                        >
                           <div
                             style={{ backgroundColor: withAlpha(color, '35'), color }}
-                            className="p-2 rounded-xl shrink-0"
+                            className="p-2 rounded-xl shrink-0 group-hover:scale-105 transition-transform"
                           >
                             <Icon size={16} />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-extrabold text-slate-800 truncate">
-                              {isTransfer ? 'Chuyển tiền' : t.category?.name || 'Chưa phân loại'}
-                            </p>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-xs font-extrabold text-slate-800 truncate">
+                                {isTransfer ? 'Chuyển tiền' : t.category?.name || 'Chưa phân loại'}
+                              </p>
+                              {t.image_url && (
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-blue-600 bg-blue-50 px-1 py-0.2 rounded border border-blue-200/50">
+                                  <Camera size={9} />
+                                  <span>Ảnh</span>
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[10px] text-slate-400 truncate">
                               {t.note || (isTransfer ? `${t.from_account?.name} → ${t.to_account?.name}` : (t.type === 'INCOME' ? t.to_account?.name : t.from_account?.name))}
                             </p>
@@ -1003,6 +1031,13 @@ export const Transactions = () => {
           </div>
         )}
       </Modal>
+
+      {/* Modal Xem chi tiết giao dịch */}
+      <TransactionDetailModal
+        isOpen={!!selectedTx}
+        onClose={() => setSelectedTx(null)}
+        transaction={selectedTx}
+      />
     </div>
   );
 };

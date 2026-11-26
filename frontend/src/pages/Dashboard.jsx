@@ -3,10 +3,11 @@ import { useOutletContext, Link } from 'react-router-dom';
 import { reportApi } from '../api/report.api';
 import Button from '../components/common/Button';
 import ProgressBar from '../components/common/ProgressBar';
+import TransactionDetailModal from '../components/features/TransactionDetailModal';
 import { getIcon, formatVND, formatDate, withAlpha, TX_META } from '../utils/ui';
 import {
   Wallet, PiggyBank, ArrowDownLeft, ArrowUpRight, PlusCircle, AlertTriangle,
-  ChevronRight, ArrowLeftRight, PieChart as PieIcon, Repeat
+  ChevronRight, ArrowLeftRight, PieChart as PieIcon, Repeat, Camera
 } from 'lucide-react';
 import {
   ResponsiveContainer, PieChart, Pie, Cell, Tooltip,
@@ -48,6 +49,7 @@ export const Dashboard = () => {
   const { refreshTrigger, openTransactionModal } = useOutletContext();
   const [data, setData] = useState(null);
   const [trendRange, setTrendRange] = useState(6);
+  const [selectedTx, setSelectedTx] = useState(null);
 
   useEffect(() => {
     reportApi.getDashboard().then((res) => setData(res.data)).catch(console.error);
@@ -355,14 +357,27 @@ export const Dashboard = () => {
                 const Icon = isTransfer ? ArrowLeftRight : getIcon(t.category?.icon);
                 const color = isTransfer ? '#A0C4FF' : t.category?.color || '#CBD5E1';
                 return (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5">
-                    <div style={{ backgroundColor: withAlpha(color, '35'), color }} className="p-2 rounded-xl shrink-0">
+                  <li
+                    key={t.id}
+                    onClick={() => setSelectedTx(t)}
+                    className="flex items-center gap-3 py-2.5 px-2 hover:bg-slate-50/80 rounded-2xl transition-colors cursor-pointer group"
+                    title="Nhấp để xem chi tiết giao dịch"
+                  >
+                    <div style={{ backgroundColor: withAlpha(color, '35'), color }} className="p-2 rounded-xl shrink-0 group-hover:scale-105 transition-transform">
                       <Icon size={16} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-slate-800 truncate">
-                        {isTransfer ? 'Chuyển tiền' : t.category?.name}
-                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="text-sm font-bold text-slate-800 truncate">
+                          {isTransfer ? 'Chuyển tiền' : t.category?.name}
+                        </p>
+                        {t.image_url && (
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-blue-600 bg-blue-50 px-1 py-0.2 rounded border border-blue-200/50">
+                            <Camera size={9} />
+                            <span>Ảnh</span>
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] font-semibold text-slate-400 truncate">
                         {formatDate(t.transaction_date)}
                         {t.note ? ` • ${t.note}` : ''}
@@ -378,6 +393,13 @@ export const Dashboard = () => {
           )}
         </Section>
       </div>
+
+      {/* Modal Xem chi tiết giao dịch */}
+      <TransactionDetailModal
+        isOpen={!!selectedTx}
+        onClose={() => setSelectedTx(null)}
+        transaction={selectedTx}
+      />
     </div>
   );
 };

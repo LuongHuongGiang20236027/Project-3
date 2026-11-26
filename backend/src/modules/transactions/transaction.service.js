@@ -13,7 +13,7 @@ const TYPES = ['INCOME', 'EXPENSE', 'TRANSFER'];
  * Trả về id giao dịch mới. Dùng chung cho API thủ công và cho trích tiền định kỳ.
  */
 const applyTransaction = async (client, userId, payload) => {
-  const { type, amount, from_account_id, to_account_id, category_id, transaction_date, note } = payload;
+  const { type, amount, from_account_id, to_account_id, category_id, transaction_date, note, image_url } = payload;
 
   if (!TYPES.includes(type)) throw httpError(400, 'Loại giao dịch không hợp lệ!');
   const numAmount = Number(amount);
@@ -83,6 +83,7 @@ const applyTransaction = async (client, userId, payload) => {
     categoryId,
     date: cleanDate,
     note: cleanNote,
+    imageUrl: typeof image_url === 'string' && image_url.trim() ? image_url.trim() : null,
   });
 };
 
@@ -125,6 +126,7 @@ const TransactionService = {
       category_id: body.category_id || null,
       transaction_date: body.transaction_date,
       note: body.note,
+      image_url: body.image_url || null,
     };
 
     const client = await db.getClient();
