@@ -17,8 +17,7 @@ import {
   BellRing,
   Info,
   X,
-  Clock,
-  Sparkles
+  Clock
 } from 'lucide-react';
 
 const formatRelativeTime = (isoString) => {
@@ -129,18 +128,6 @@ export const NotificationDropdown = () => {
     }
   };
 
-  const handleTestNotification = () => {
-    addNotification({
-      title: 'SelfMoney 🌸 Thông báo thử nghiệm',
-      message: isMobile
-        ? 'Thông báo trên điện thoại đang hoạt động rất tốt!'
-        : 'Thông báo trên máy tính đang hoạt động mượt mà!',
-      type: 'success',
-    });
-    setFeedbackMsg('Đã phát thông báo thử nghiệm!');
-    setTimeout(() => setFeedbackMsg(''), 3000);
-  };
-
   // Đóng khi click ra ngoài
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -201,17 +188,6 @@ export const NotificationDropdown = () => {
             </div>
 
             <div className="flex items-center gap-1">
-              {permissionState === 'granted' && (
-                <button
-                  type="button"
-                  onClick={handleTestNotification}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
-                  title="Gửi thông báo thử nghiệm"
-                >
-                  <Sparkles size={13} className="text-amber-500" />
-                  <span>Thử</span>
-                </button>
-              )}
               {unreadCount > 0 && (
                 <button
                   type="button"
