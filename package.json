@@ -1,0 +1,12 @@
+{
+  "name": "personal-finance-tracker-root",
+  "version": "1.0.0",
+  "description": "Fullstack Personal Finance Tracker (React + Node.js Modular MVC + Neon DB)",
+  "scripts": {
+    "backend": "npm --prefix backend run dev",
+    "frontend": "npm --prefix frontend run dev",
+    "init-db": "npm --prefix backend run init-db",
+    "build:frontend": "npm --prefix frontend run build"
+  }
+}
+
