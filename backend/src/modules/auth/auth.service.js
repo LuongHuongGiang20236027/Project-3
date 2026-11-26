@@ -4,6 +4,19 @@ const AuthModel = require('./auth.model');
 const db = require('../../config/db');
 const defaultData = require('./defaultData');
 
+// Hàm định dạng ngày sinh chuẩn YYYY-MM-DD
+const formatDateOnly = (d) => {
+  if (!d) return null;
+  if (typeof d === 'string') return d.split('T')[0];
+  if (d instanceof Date && !isNaN(d.getTime())) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(d).slice(0, 10);
+};
+
 const AuthService = {
   // Đăng ký tài khoản mới
   async register({ email, password, full_name }) {
@@ -82,7 +95,11 @@ const AuthService = {
       user: {
         id: newUser.id,
         email: newUser.email,
-        full_name: newUser.full_name
+        full_name: newUser.full_name,
+        date_of_birth: formatDateOnly(newUser.date_of_birth),
+        gender: newUser.gender || 'Nam',
+        phone: newUser.phone || null,
+        avatar: newUser.avatar || null
       },
       token
     };
@@ -117,6 +134,9 @@ const AuthService = {
         id: user.id,
         email: user.email,
         full_name: user.full_name,
+        date_of_birth: formatDateOnly(user.date_of_birth),
+        gender: user.gender || 'Nam',
+        phone: user.phone || null,
         avatar: user.avatar || null
       },
       token
@@ -131,7 +151,10 @@ const AuthService = {
       error.statusCode = 404;
       throw error;
     }
-    return user;
+    return {
+      ...user,
+      date_of_birth: formatDateOnly(user.date_of_birth)
+    };
   },
 
   // Cập nhật họ tên và thông tin cá nhân
@@ -141,7 +164,11 @@ const AuthService = {
       error.statusCode = 400;
       throw error;
     }
-    return await AuthModel.updateProfile(userId, { full_name, date_of_birth, gender, phone, avatar });
+    const updated = await AuthModel.updateProfile(userId, { full_name, date_of_birth, gender, phone, avatar });
+    return {
+      ...updated,
+      date_of_birth: formatDateOnly(updated.date_of_birth)
+    };
   },
 
   // Đổi mật khẩu

@@ -43,6 +43,19 @@ export const AuthProvider = ({ children }) => {
       setToken(userToken);
       localStorage.setItem('user', JSON.stringify(userData));
       localStorage.setItem('token', userToken);
+
+      // Đảm bảo đồng bộ đầy đủ các trường ngày sinh, giới tính, SĐT từ getMe
+      try {
+        const meRes = await authApi.getMe();
+        if (meRes.success && meRes.data) {
+          setUser(meRes.data);
+          localStorage.setItem('user', JSON.stringify(meRes.data));
+          return meRes.data;
+        }
+      } catch (e) {
+        console.warn('Lỗi đồng bộ hồ sơ sau login:', e);
+      }
+
       return userData;
     }
     throw new Error(res.message || 'Đăng nhập không thành công');

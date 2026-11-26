@@ -54,15 +54,38 @@ export const Settings = () => {
       if (user.avatar !== undefined) setAvatar(user.avatar || null);
       if (user.date_of_birth) {
         // Cắt chuỗi YYYY-MM-DD
-        const formattedDate = user.date_of_birth.includes('T')
-          ? user.date_of_birth.split('T')[0]
-          : user.date_of_birth;
+        const formattedDate = String(user.date_of_birth).includes('T')
+          ? String(user.date_of_birth).split('T')[0]
+          : String(user.date_of_birth);
         setDateOfBirth(formattedDate);
       }
       if (user.gender) setGender(user.gender);
       if (user.phone) setPhone(user.phone);
     }
   }, [user]);
+
+  // Luôn tải lại thông tin mới nhất từ máy chủ khi vào trang Cài đặt
+  useEffect(() => {
+    authApi
+      .getMe()
+      .then((res) => {
+        if (res.success && res.data) {
+          const u = res.data;
+          if (updateUser) updateUser(u);
+          if (u.full_name) setFullName(u.full_name);
+          if (u.avatar !== undefined) setAvatar(u.avatar || null);
+          if (u.date_of_birth) {
+            const formattedDate = String(u.date_of_birth).includes('T')
+              ? String(u.date_of_birth).split('T')[0]
+              : String(u.date_of_birth);
+            setDateOfBirth(formattedDate);
+          }
+          if (u.gender) setGender(u.gender);
+          if (u.phone) setPhone(u.phone);
+        }
+      })
+      .catch(() => {});
+  }, [updateUser]);
 
   // Xử lý tải ảnh đại diện lên và nén nhẹ bằng canvas
   const handleAvatarChange = (e) => {
