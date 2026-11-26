@@ -1,6 +1,11 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+// Chuẩn hóa baseURL: Đảm bảo luôn có tiền tố /api và không bị thừa dấu gạch chéo
+let rawURL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').trim().replace(/\/+$/, '');
+if (!rawURL.endsWith('/api')) {
+  rawURL += '/api';
+}
+const baseURL = rawURL;
 
 const axiosClient = axios.create({
   baseURL,

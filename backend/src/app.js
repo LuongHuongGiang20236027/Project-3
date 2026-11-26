@@ -25,7 +25,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Route kiểm tra hoạt động (Healthcheck)
-app.get('/api/health', (req, res) => {
+app.get(['/health', '/api/health'], (req, res) => {
   res.status(200).json({
     status: 'OK',
     message: 'SelfMoney API is running smoothly!',
@@ -33,16 +33,21 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Đăng ký các Route API
-app.use('/api/auth', authRoutes);
-app.use('/api/wallets', walletRoutes);
-app.use('/api/jars', jarRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/budgets', budgetRoutes);
-app.use('/api/transactions', transactionRoutes);
-app.use('/api/recurring', recurringRoutes);
-app.use('/api/reports', reportRoutes);
-app.use('/api/notes', noteRoutes);
+// Đăng ký các Route API: Hỗ trợ cả tiền tố /api và tiền tố trực tiếp phòng trường hợp Frontend gọi thẳng
+const registerRoutes = (prefix = '/api') => {
+  app.use(`${prefix}/auth`, authRoutes);
+  app.use(`${prefix}/wallets`, walletRoutes);
+  app.use(`${prefix}/jars`, jarRoutes);
+  app.use(`${prefix}/categories`, categoryRoutes);
+  app.use(`${prefix}/budgets`, budgetRoutes);
+  app.use(`${prefix}/transactions`, transactionRoutes);
+  app.use(`${prefix}/recurring`, recurringRoutes);
+  app.use(`${prefix}/reports`, reportRoutes);
+  app.use(`${prefix}/notes`, noteRoutes);
+};
+
+registerRoutes('/api');
+registerRoutes('');
 
 // Bắt 404 cho các route không tồn tại
 app.use('*', (req, res) => {
