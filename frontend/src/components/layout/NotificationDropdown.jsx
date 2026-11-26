@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../context/NotificationContext';
+import Modal from '../common/Modal';
 import {
   Bell,
   CheckCheck,
@@ -11,6 +12,8 @@ import {
   PieChart,
   CheckCircle2,
   PiggyBank,
+  Smartphone,
+  BellRing,
   Info,
   X,
   Clock
@@ -90,11 +93,28 @@ export const NotificationDropdown = () => {
     markAllAsRead,
     removeNotification,
     clearAll,
+    permissionState,
+    requestPermission,
   } = useNotifications();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState('');
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
+
+  const handleEnablePush = async () => {
+    const res = await requestPermission();
+    if (res.reason === 'ios_needs_pwa') {
+      setIosGuideOpen(true);
+    } else if (res.success) {
+      setFeedbackMsg('Đã bật thông báo thành công!');
+      setTimeout(() => setFeedbackMsg(''), 3000);
+    } else if (res.reason === 'denied') {
+      setFeedbackMsg('Bạn đã chặn thông báo trong trình duyệt.');
+      setTimeout(() => setFeedbackMsg(''), 4000);
+    }
+  };
 
   // Đóng khi click ra ngoài
   useEffect(() => {
@@ -174,6 +194,35 @@ export const NotificationDropdown = () => {
             </div>
           </div>
 
+          {/* Banner Bật thông báo điện thoại nếu chưa bật */}
+          {permissionState !== 'granted' && (
+            <div className="mx-3 my-2.5 p-3 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-blue-50/90 border border-blue-200/60 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+                    <Smartphone size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-800">Thông báo về điện thoại</p>
+                    <p className="text-[10px] font-medium text-slate-500 truncate">Nhận lời nhắc & cảnh báo chi tiêu</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleEnablePush}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-black shrink-0 transition-all shadow-xs"
+                >
+                  Bật ngay
+                </button>
+              </div>
+              {feedbackMsg && (
+                <p className="text-[11px] font-bold text-amber-700 mt-2 bg-amber-50 p-1.5 rounded-lg border border-amber-200/50">
+                  {feedbackMsg}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Danh sách thông báo */}
           <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-50">
             {notifications.length === 0 ? (
@@ -250,6 +299,67 @@ export const NotificationDropdown = () => {
           </div>
         </div>
       )}
+
+      {/* Modal hướng dẫn cho iPhone iOS */}
+      <Modal
+        isOpen={iosGuideOpen}
+        onClose={() => setIosGuideOpen(false)}
+        title="Bật thông báo trên iPhone (iOS)"
+      >
+        <div className="space-y-4">
+          <div className="p-3.5 bg-blue-50/80 border border-blue-200/70 rounded-2xl text-xs font-semibold text-blue-900 leading-relaxed">
+            Từ iOS 16.4 trở lên, Apple yêu cầu bạn <strong>Thêm ứng dụng vào Màn hình chính</strong> để được phép nhận thông báo trực tiếp.
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100">
+              <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5">
+                1
+              </span>
+              <div>
+                <p className="text-xs font-bold text-slate-800">Chạm vào nút Chia sẻ</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Bấm biểu tượng hình vuông có mũi tên lên <strong>( 📤 )</strong> ở thanh công cụ dưới cùng của Safari.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100">
+              <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5">
+                2
+              </span>
+              <div>
+                <p className="text-xs font-bold text-slate-800">Chọn "Thêm vào MH chính"</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Cuộn xuống và chọn <strong>"Thêm vào MH chính" (Add to Home Screen)</strong> rồi bấm <strong>Thêm</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100">
+              <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black shrink-0 mt-0.5">
+                3
+              </span>
+              <div>
+                <p className="text-xs font-bold text-slate-800">Mở app từ Màn hình chính & Bật thông báo</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Mở biểu tượng <strong>SelfMoney 🌸</strong> ngoài màn hình chính, vào quả chuông và bấm <strong>"Bật ngay"</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setIosGuideOpen(false)}
+              className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-2xl text-xs font-bold transition-colors"
+            >
+              Đã hiểu
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

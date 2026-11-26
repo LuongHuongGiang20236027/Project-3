@@ -11,6 +11,13 @@ export const NotificationProvider = ({ children }) => {
   const userId = user?.id || 'guest';
   const storageKey = `${STORAGE_PREFIX}${userId}`;
 
+  const [permissionState, setPermissionState] = useState(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      return Notification.permission;
+    }
+    return 'unsupported';
+  });
+
   const [notifications, setNotifications] = useState(() => {
     try {
       const saved = localStorage.getItem(storageKey);
@@ -39,6 +46,67 @@ export const NotificationProvider = ({ children }) => {
     }
   }, [storageKey]);
 
+  // Gửi thông báo hệ thống trực tiếp đến điện thoại (iOS 16.4+ standalone PWA & Android Chrome)
+  const sendSystemNotification = useCallback(({ title, message, link }) => {
+    if (typeof window === 'undefined') return;
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    try {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then((reg) => {
+          reg.showNotification(title, {
+            body: message,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag: `selfmoney_${Date.now()}`,
+            data: { link: link || '/' },
+          });
+        }).catch(() => {
+          try {
+            new Notification(title, { body: message, icon: '/icon-192.png' });
+          } catch {}
+        });
+      } else {
+        new Notification(title, { body: message, icon: '/icon-192.png' });
+      }
+    } catch (e) {
+      console.warn('System notification error:', e);
+    }
+  }, []);
+
+  // Yêu cầu quyền thông báo từ người dùng
+  const requestPermission = useCallback(async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      return { success: false, reason: 'unsupported' };
+    }
+
+    // Kiểm tra nếu là thiết bị iOS
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+
+    if (isIos && !isStandalone) {
+      return { success: false, reason: 'ios_needs_pwa' };
+    }
+
+    try {
+      const res = await Notification.requestPermission();
+      setPermissionState(res);
+      if (res === 'granted') {
+        sendSystemNotification({
+          title: 'SelfMoney 🌸',
+          message: 'Đã bật thông báo thành công! Các lời nhắc và cảnh báo chi tiêu sẽ được gửi đến điện thoại.',
+          link: '/',
+        });
+        return { success: true, permission: res };
+      }
+      return { success: false, reason: res };
+    } catch (err) {
+      console.warn('Permission error:', err);
+      return { success: false, reason: 'error', error: err };
+    }
+  }, [sendSystemNotification]);
+
   // Thêm thông báo mới (chống trùng lặp theo id hoặc title+message)
   const addNotification = useCallback(
     ({ id, title, message, type = 'info', link = null }) => {
@@ -52,7 +120,7 @@ export const NotificationProvider = ({ children }) => {
           id: notifId,
           title,
           message,
-          type, // 'recurring' | 'warning' | 'transaction' | 'budget' | 'success' | 'reminder' | 'info'
+          type, // 'recurring' | 'warning' | 'transaction' | 'budget' | 'success' | 'reminder' | 'savings' | 'info'
           link,
           time: new Date().toISOString(),
           isRead: false,
@@ -60,10 +128,14 @@ export const NotificationProvider = ({ children }) => {
 
         const next = [newItem, ...prev].slice(0, MAX_NOTIFICATIONS);
         persistNotifications(next);
+
+        // Bắn thông báo nảy lên màn hình điện thoại
+        sendSystemNotification({ title, message, link });
+
         return next;
       });
     },
-    [persistNotifications]
+    [persistNotifications, sendSystemNotification]
   );
 
   function MAX_DIGITS_LIMIT() {
@@ -126,6 +198,8 @@ export const NotificationProvider = ({ children }) => {
         markAllAsRead,
         removeNotification,
         clearAll,
+        permissionState,
+        requestPermission,
       }}
     >
       {children}

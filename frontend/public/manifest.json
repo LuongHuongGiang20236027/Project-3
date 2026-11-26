@@ -1,0 +1,30 @@
+{
+  "name": "SelfMoney - Quản lý Chi tiêu Cá nhân",
+  "short_name": "SelfMoney",
+  "description": "Ứng dụng Quản lý Tài chính Cá nhân Tinh gọn & Thông minh",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F0F6FF",
+  "theme_color": "#FFFFFF",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

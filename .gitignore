@@ -28,7 +28,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Exclude progress reports as explicitly requested
+# Exclude progress reports
 BAO_CAO_TIEN_DO.md
 *BAO_CAO*
 *bao_cao*
