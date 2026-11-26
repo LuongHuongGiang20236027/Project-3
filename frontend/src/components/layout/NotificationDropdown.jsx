@@ -13,10 +13,12 @@ import {
   CheckCircle2,
   PiggyBank,
   Smartphone,
+  Laptop,
   BellRing,
   Info,
   X,
-  Clock
+  Clock,
+  Sparkles
 } from 'lucide-react';
 
 const formatRelativeTime = (isoString) => {
@@ -89,6 +91,7 @@ export const NotificationDropdown = () => {
   const {
     notifications,
     unreadCount,
+    addNotification,
     markAsRead,
     markAllAsRead,
     removeNotification,
@@ -103,17 +106,39 @@ export const NotificationDropdown = () => {
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
 
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
   const handleEnablePush = async () => {
     const res = await requestPermission();
     if (res.reason === 'ios_needs_pwa') {
       setIosGuideOpen(true);
     } else if (res.success) {
-      setFeedbackMsg('Đã bật thông báo thành công!');
-      setTimeout(() => setFeedbackMsg(''), 3000);
-    } else if (res.reason === 'denied') {
-      setFeedbackMsg('Bạn đã chặn thông báo trong trình duyệt.');
+      setFeedbackMsg(
+        isMobile
+          ? 'Đã bật thông báo trên điện thoại thành công!'
+          : 'Đã bật thông báo trên máy tính thành công!'
+      );
       setTimeout(() => setFeedbackMsg(''), 4000);
+    } else if (res.reason === 'denied') {
+      setFeedbackMsg(
+        isMobile
+          ? 'Trình duyệt đang chặn thông báo. Vui lòng cho phép thông báo trong cài đặt.'
+          : 'Trình duyệt đang chặn thông báo. Bấm vào biểu tượng ổ khóa 🔒 trên thanh địa chỉ để cấp quyền.'
+      );
+      setTimeout(() => setFeedbackMsg(''), 6000);
     }
+  };
+
+  const handleTestNotification = () => {
+    addNotification({
+      title: 'SelfMoney 🌸 Thông báo thử nghiệm',
+      message: isMobile
+        ? 'Thông báo trên điện thoại đang hoạt động rất tốt!'
+        : 'Thông báo trên máy tính đang hoạt động mượt mà!',
+      type: 'success',
+    });
+    setFeedbackMsg('Đã phát thông báo thử nghiệm!');
+    setTimeout(() => setFeedbackMsg(''), 3000);
   };
 
   // Đóng khi click ra ngoài
@@ -154,7 +179,7 @@ export const NotificationDropdown = () => {
         <div className="absolute right-0 sm:right-0 -mr-12 sm:mr-0 mt-2.5 w-[330px] sm:w-[380px] bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-blue-50/90 py-3 z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
           {/* Header */}
           <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="font-extrabold text-slate-800 text-sm tracking-tight">
                 Thông báo
               </span>
@@ -167,14 +192,31 @@ export const NotificationDropdown = () => {
                   0 mới
                 </span>
               )}
+              {permissionState === 'granted' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                  <CheckCircle2 size={11} />
+                  <span>{isMobile ? 'Bật trên ĐT' : 'Bật trên PC'}</span>
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1">
+              {permissionState === 'granted' && (
+                <button
+                  type="button"
+                  onClick={handleTestNotification}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition-colors"
+                  title="Gửi thông báo thử nghiệm"
+                >
+                  <Sparkles size={13} className="text-amber-500" />
+                  <span>Thử</span>
+                </button>
+              )}
               {unreadCount > 0 && (
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold text-blue-700 hover:bg-blue-50 transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold text-blue-700 hover:bg-blue-50 transition-colors"
                   title="Đánh dấu tất cả là đã đọc"
                 >
                   <CheckCheck size={14} />
@@ -194,17 +236,21 @@ export const NotificationDropdown = () => {
             </div>
           </div>
 
-          {/* Banner Bật thông báo điện thoại nếu chưa bật */}
+          {/* Banner Bật thông báo trên thiết bị (Máy tính hoặc Điện thoại) */}
           {permissionState !== 'granted' && (
             <div className="mx-3 my-2.5 p-3 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-blue-50/90 border border-blue-200/60 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
-                    <Smartphone size={16} />
+                    {isMobile ? <Smartphone size={16} /> : <Laptop size={16} />}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-800">Thông báo về điện thoại</p>
-                    <p className="text-[10px] font-medium text-slate-500 truncate">Nhận lời nhắc & cảnh báo chi tiêu</p>
+                    <p className="text-xs font-black text-slate-800">
+                      {isMobile ? 'Thông báo về điện thoại' : 'Thông báo trên máy tính'}
+                    </p>
+                    <p className="text-[10px] font-medium text-slate-500 truncate">
+                      {isMobile ? 'Nhận lời nhắc & cảnh báo chi tiêu' : 'Nhận lời nhắc & cảnh báo ngay trên màn hình'}
+                    </p>
                   </div>
                 </div>
                 <button

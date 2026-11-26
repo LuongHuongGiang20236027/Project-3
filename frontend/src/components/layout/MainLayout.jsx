@@ -4,13 +4,15 @@ import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import TransactionModal from '../features/TransactionModal';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { recurringApi } from '../../api/recurring.api';
 import { budgetApi } from '../../api/budget.api';
 import { noteApi } from '../../api/note.api';
-import { formatVND } from '../../utils/ui';
+import { formatVND, formatDate } from '../../utils/ui';
 
 export const MainLayout = () => {
+  const { user } = useAuth();
   const { addToast } = useToast();
   const { addNotification } = useNotifications();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -24,7 +26,7 @@ export const MainLayout = () => {
   const [isTxModalOpen, setIsTxModalOpen] = useState(false);
   const [txPreset, setTxPreset] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const ranRecurring = useRef(false);
+  const scannedUserRef = useRef(null);
 
   const handleToggleCollapse = () => {
     setIsSidebarCollapsed((prev) => {
@@ -44,37 +46,41 @@ export const MainLayout = () => {
     setIsTxModalOpen(true);
   };
 
-  // Tự động kiểm tra khoản chi cố định đến hạn và cảnh báo ngân sách khi mở ứng dụng
+  // Tự động kiểm tra khoản chi cố định đến hạn và cảnh báo ngân sách khi mở ứng dụng hoặc khi đổi user
   useEffect(() => {
-    if (ranRecurring.current) return;
-    ranRecurring.current = true;
+    if (!user?.id) return;
 
-    // 1. Quét giao dịch định kỳ
-    recurringApi
-      .runDue()
-      .then((res) => {
-        const { executed = [], skipped = [] } = res.data || {};
-        if (executed.length > 0) {
-          const msg = `Đã tự động thanh toán: ${executed.join(', ')}`;
-          addToast(msg, 'success', 5000);
-          addNotification({
-            title: 'Thanh toán định kỳ thành công',
-            message: `Hệ thống vừa tự động thanh toán khoản: ${executed.join(', ')}`,
-            type: 'recurring',
-          });
-        }
-        if (skipped.length > 0) {
-          const msg = `Nguồn tiền không đủ để thanh toán: ${skipped.join(', ')}. Hãy nạp thêm rồi thử lại.`;
-          addToast(msg, 'error', 6000);
-          addNotification({
-            title: 'Cảnh báo thiếu tiền nguồn',
-            message: `Nguồn tiền không đủ để thanh toán khoản: ${skipped.join(', ')}. Vui lòng nạp thêm tiền!`,
-            type: 'warning',
-          });
-        }
-        if (executed.length > 0 || skipped.length > 0) refresh();
-      })
-      .catch(() => {});
+    // 1. Quét giao dịch định kỳ (chỉ chạy 1 lần mỗi khi user đăng nhập/vào app)
+    if (scannedUserRef.current !== user.id) {
+      scannedUserRef.current = user.id;
+      recurringApi
+        .runDue()
+        .then((res) => {
+          const { executed = [], skipped = [] } = res.data || {};
+          if (executed.length > 0) {
+            const msg = `Đã tự động thanh toán: ${executed.join(', ')}`;
+            addToast(msg, 'success', 5000);
+            addNotification({
+              id: `recurring_exec_${Date.now()}`,
+              title: 'Thanh toán định kỳ thành công',
+              message: `Hệ thống vừa tự động thanh toán khoản: ${executed.join(', ')}`,
+              type: 'recurring',
+            });
+            refresh();
+          }
+          if (skipped.length > 0) {
+            const msg = `Nguồn tiền không đủ để thanh toán: ${skipped.join(', ')}. Hãy nạp thêm rồi thử lại.`;
+            addToast(msg, 'error', 6000);
+            addNotification({
+              id: `recurring_skip_${Date.now()}`,
+              title: 'Cảnh báo thiếu tiền nguồn',
+              message: `Nguồn tiền không đủ để thanh toán khoản: ${skipped.join(', ')}. Vui lòng nạp thêm tiền!`,
+              type: 'warning',
+            });
+          }
+        })
+        .catch(() => {});
+    }
 
     // 2. Quét cảnh báo vượt / sắp hết hạn mức ngân sách tháng này
     const now = new Date();
@@ -87,22 +93,21 @@ export const MainLayout = () => {
         list.forEach((b) => {
           const over = b.spent - b.amount_limit;
           const key = `budget_alert_${b.id}_${curYear}_${curMonth}`;
-          if (sessionStorage.getItem(key)) return;
 
           if (b.status === 'OVER' || over >= 0) {
-            sessionStorage.setItem(key, '1');
             const msg = over > 0
               ? `Danh mục "${b.category?.name}" đã chi vượt hạn mức ${formatVND(over)} (${b.percent}%).`
               : `Danh mục "${b.category?.name}" đã chi hết 100% hạn mức (${formatVND(b.amount_limit)}).`;
             addNotification({
+              id: key,
               title: over > 0 ? 'Vượt hạn mức ngân sách!' : 'Đã hết hạn mức ngân sách',
               message: msg,
               type: 'warning',
               link: '/budgets',
             });
           } else if (b.status === 'WARNING') {
-            sessionStorage.setItem(key, '1');
             addNotification({
+              id: key,
               title: 'Sắp hết hạn mức ngân sách',
               message: `Danh mục "${b.category?.name}" đã dùng ${b.percent}% hạn mức, chỉ còn ${formatVND(b.remaining)} để chi.`,
               type: 'budget',
@@ -157,10 +162,11 @@ export const MainLayout = () => {
         }
       })
       .catch(() => {});
-  }, [addToast, addNotification]);
+  }, [user?.id, refreshTrigger, addToast, addNotification]);
 
   // 3. Quét các lời nhắc tài chính (Calendar Notes / Reminders) sắp đến hạn
   useEffect(() => {
+    if (!user?.id) return;
     noteApi
       .getReminders()
       .then((res) => {
@@ -178,8 +184,10 @@ export const MainLayout = () => {
           });
         });
       })
-      .catch(() => {});
-  }, [refreshTrigger, addNotification]);
+      .catch((err) => {
+        console.warn('Lỗi quét lời nhắc:', err);
+      });
+  }, [user?.id, refreshTrigger, addNotification]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#F0F6FF] via-[#FFF2F7] to-[#F5F9FF] flex flex-col">

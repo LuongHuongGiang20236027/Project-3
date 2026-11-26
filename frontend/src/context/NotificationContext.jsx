@@ -53,7 +53,7 @@ export const NotificationProvider = ({ children }) => {
     if (Notification.permission !== 'granted') return;
 
     try {
-      if ('serviceWorker' in navigator) {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
         navigator.serviceWorker.ready.then((reg) => {
           reg.showNotification(title, {
             body: message,
@@ -93,9 +93,12 @@ export const NotificationProvider = ({ children }) => {
       const res = await Notification.requestPermission();
       setPermissionState(res);
       if (res === 'granted') {
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
         sendSystemNotification({
           title: 'SelfMoney 🌸',
-          message: 'Đã bật thông báo thành công! Các lời nhắc và cảnh báo chi tiêu sẽ được gửi đến điện thoại.',
+          message: isMobile
+            ? 'Đã bật thông báo thành công! Các lời nhắc và cảnh báo chi tiêu sẽ được gửi đến điện thoại.'
+            : 'Đã bật thông báo trên máy tính thành công! Lời nhắc và cảnh báo chi tiêu sẽ hiển thị ngay trên màn hình.',
           link: '/',
         });
         return { success: true, permission: res };
